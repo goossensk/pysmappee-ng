@@ -11,6 +11,9 @@ from requests_oauthlib import OAuth2Session
 from .config import config
 from .helper import urljoin
 
+# Seconds to wait for the Smappee cloud before giving up on a request.
+DEFAULT_TIMEOUT = 30
+
 
 def authenticated(func):
     # Decorator to refresh expired access tokens
@@ -36,9 +39,11 @@ class SmappeeApi:
             redirect_uri=None,
             token=None,
             token_updater=None,
-            farm=1
+            farm=1,
+            timeout=DEFAULT_TIMEOUT,
     ):
         self._client_id = client_id
+        self._timeout = timeout
         self._client_secret = client_secret
         self._token_updater = token_updater
         self._farm = farm
@@ -54,6 +59,10 @@ class SmappeeApi:
         )
 
     @property
+    def timeout(self):
+        return self._timeout
+
+    @property
     def farm(self):
         return self._farm
 
@@ -63,7 +72,7 @@ class SmappeeApi:
 
     @authenticated
     def get_service_locations(self):
-        r = requests.get(config['API_URL'][self._farm]['servicelocation_url'], headers=self.headers)
+        r = requests.get(config['API_URL'][self._farm]['servicelocation_url'], headers=self.headers, timeout=self._timeout)
         r.raise_for_status()
 
         return r.json()
@@ -75,7 +84,7 @@ class SmappeeApi:
             service_location_id,
             "meteringconfiguration"
         )
-        r = requests.get(url, headers=self.headers)
+        r = requests.get(url, headers=self.headers, timeout=self._timeout)
         r.raise_for_status()
         return r.json()
 
@@ -86,7 +95,7 @@ class SmappeeApi:
             service_location_id,
             "info"
         )
-        r = requests.get(url, headers=self.headers)
+        r = requests.get(url, headers=self.headers, timeout=self._timeout)
         r.raise_for_status()
         return r.json()
 
@@ -145,7 +154,7 @@ class SmappeeApi:
             "from": start,
             "to": end
         }
-        r = requests.get(url, headers=self.headers, params=params)
+        r = requests.get(url, headers=self.headers, params=params, timeout=self._timeout)
         r.raise_for_status()
         return r.json()
 
@@ -164,7 +173,7 @@ class SmappeeApi:
             "applianceId": appliance_id,
             "maxNumber": max_number
         }
-        r = requests.get(url, headers=self.headers, params=params)
+        r = requests.get(url, headers=self.headers, params=params, timeout=self._timeout)
         r.raise_for_status()
         return r.json()
 
@@ -177,7 +186,7 @@ class SmappeeApi:
             actuator_id,
             "state"
         )
-        r = requests.get(url, headers=self.headers)
+        r = requests.get(url, headers=self.headers, timeout=self._timeout)
         r.raise_for_status()
         return r.text
 
@@ -191,7 +200,7 @@ class SmappeeApi:
             state_id
         )
         data = {} if duration is None else {"duration": duration}
-        r = requests.post(url, headers=self.headers, json=data)
+        r = requests.post(url, headers=self.headers, json=data, timeout=self._timeout)
         r.raise_for_status()
         return r
 
@@ -204,7 +213,7 @@ class SmappeeApi:
             actuator_id,
             "connectionstate"
         )
-        r = requests.get(url, headers=self.headers)
+        r = requests.get(url, headers=self.headers, timeout=self._timeout)
         r.raise_for_status()
         return r.text
 
@@ -231,7 +240,10 @@ class SmappeeApi:
         )
 
     def refresh_tokens(self):
-        token = self._oauth.refresh_token(token_url=config['API_URL'][self._farm]['token_url'])
+        token = self._oauth.refresh_token(
+            token_url=config['API_URL'][self._farm]['token_url'],
+            timeout=self._timeout,
+        )
 
         if self.token_updater is not None:
             self.token_updater(token)

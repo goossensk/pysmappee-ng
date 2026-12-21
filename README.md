@@ -1,21 +1,29 @@
-Official Smappee Python Library
-===============================
+pysmappee-ng
+============
 
-Python Library for the Smappee dev API (v3) and MQTT interface. Used as a wrapper dependency in the [Home Assistant integration](https://www.home-assistant.io/integrations/smappee).
+Unofficial, maintained fork of [pysmappee](https://github.com/smappee/pysmappee), the Python library for the Smappee
+dev API (v3) and MQTT interface. It is used by the [Home Assistant integration](https://www.home-assistant.io/integrations/smappee).
 
-Version
--------
-
-0.2.29
+This fork is not made or supported by Smappee. The original library has not been updated since 2021; this fork fixes
+problems that make the Home Assistant sensors freeze.
 
 Installation
 ------------
-The recommended way to install is via [pip](https://pypi.org/)
 
-    $ pip3 install pysmappee
+    $ pip3 install pysmappee-ng
+
+The package name changed, but the module did not: you still `import pysmappee`. Don't install `pysmappee` and
+`pysmappee-ng` side by side.
 
 Changelog
 ---------
+0.3.0 (first pysmappee-ng release)
+* Cloud requests and token refreshes time out after 30 seconds (configurable with `SmappeeApi(timeout=...)`),
+  so a request that never gets an answer no longer blocks forever
+* The central MQTT connection renews realtime tracking and the heartbeat from its own thread, so realtime
+  values no longer stop for hours. The `schedule` jobs that were never run are gone, and so is the dependency
+* `SmappeeMqtt.stop()` also stops that thread
+
 0.0.1
 * Initial commit
 
@@ -88,7 +96,7 @@ Changelog
 Support
 -------
 If you find a bug, have any questions about how to use PySmappee or have suggestions for improvements then feel free to 
-file an issue on the GitHub project page [https://github.com/smappee/pysmappee](https://github.com/smappee/pysmappee).
+file an issue on [https://github.com/goossensk/pysmappee-ng/issues](https://github.com/goossensk/pysmappee-ng/issues).
 
 License
 -------

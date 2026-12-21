@@ -4,7 +4,6 @@ import threading
 import socket
 import time
 import traceback
-import schedule
 import uuid
 from functools import wraps
 import paho.mqtt.client as mqtt
@@ -13,6 +12,8 @@ from .config import config
 
 TRACKING_INTERVAL = 60 * 5
 HEARTBEAT_INTERVAL = 60 * 1
+# How often the central connection checks whether tracking or heartbeat must be renewed.
+RENEW_CHECK_INTERVAL = 30
 
 
 def tracking(func):
@@ -21,10 +22,7 @@ def tracking(func):
     def wrapper(*args, **kwargs):
         self = args[0]
         if self._kind == 'central':
-            if time.time() - self._last_tracking > TRACKING_INTERVAL:
-                self._publish_tracking()
-            if time.time() - self._last_heartbeat > HEARTBEAT_INTERVAL:
-                self._publish_heartbeat()
+            self._renew_tracking_and_heartbeat()
         return func(*args, **kwargs)
     return wrapper
 
@@ -40,6 +38,9 @@ class SmappeeMqtt(threading.Thread):
         self._client_id = f"pysmappee-{self._service_location.service_location_uuid}-{self._kind}-{uuid.uuid4()}"
         self._last_tracking = 0
         self._last_heartbeat = 0
+        self._renew_lock = threading.Lock()
+        self._stop_event = threading.Event()
+        self._renew_thread = None
         threading.Thread.__init__(
             self,
             name=f'SmappeeMqttListener_{self._service_location.service_location_uuid}'
@@ -49,17 +50,51 @@ class SmappeeMqtt(threading.Thread):
     def topic_prefix(self):
         return f'servicelocation/{self._service_location.service_location_uuid}'
 
-    @tracking
     def _on_connect(self, client, userdata, flags, rc):
         if self._kind == 'local':
             self._client.subscribe(topic='#')
         else:
             self._client.subscribe(topic=f'{self.topic_prefix}/#')
-            self._schedule_tracking_and_heartbeat()
+            # A new connection needs tracking and heartbeat right away.
+            self._last_tracking = 0
+            self._last_heartbeat = 0
+            self._renew_tracking_and_heartbeat()
+            self._start_renew_thread()
 
-    def _schedule_tracking_and_heartbeat(self):
-        schedule.every(60).seconds.do(lambda: self._publish_tracking())
-        schedule.every(60).seconds.do(lambda: self._publish_heartbeat())
+    def _start_renew_thread(self):
+        """Keep the realtime values coming, also when no messages arrive.
+
+        The cloud only sends realtime values while tracking is renewed. Renewing
+        only on incoming messages stops for good once the stream stops.
+        """
+        if self._renew_thread is not None and self._renew_thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._renew_thread = threading.Thread(
+            target=self._renew_loop,
+            name=f'SmappeeMqttRenew_{self._service_location.service_location_uuid}',
+            daemon=True,
+        )
+        self._renew_thread.start()
+
+    def _renew_loop(self):
+        while not self._stop_event.wait(RENEW_CHECK_INTERVAL):
+            try:
+                self._renew_tracking_and_heartbeat()
+            except Exception:
+                traceback.print_exc()
+
+    def _renew_tracking_and_heartbeat(self):
+        # Skip when another thread is already renewing.
+        if not self._renew_lock.acquire(blocking=False):
+            return
+        try:
+            if time.time() - self._last_tracking > TRACKING_INTERVAL:
+                self._publish_tracking()
+            if time.time() - self._last_heartbeat > HEARTBEAT_INTERVAL:
+                self._publish_heartbeat()
+        finally:
+            self._renew_lock.release()
 
     def _publish_tracking(self):
         # turn OFF current tracking and restore
@@ -232,7 +267,9 @@ class SmappeeMqtt(threading.Thread):
         self._client.loop_start()
 
     def stop(self):
-        self._client.loop_stop()
+        self._stop_event.set()
+        if self._client is not None:
+            self._client.loop_stop()
 
 
 class SmappeeLocalMqtt(threading.Thread):
