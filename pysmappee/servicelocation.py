@@ -515,6 +515,14 @@ class SmappeeServiceLocation(object):
     def line_voltages_h5(self, values):
         self._realtime_values['line_voltages_h5'] = values
 
+    def close(self):
+        """Close the MQTT connections of this service location."""
+        for connection in (self.mqtt_connection_central, self.mqtt_connection_local):
+            if connection is not None:
+                connection.stop()
+        self.mqtt_connection_central = None
+        self.mqtt_connection_local = None
+
     def load_mqtt_connection(self, kind):
         mqtt_connection = SmappeeMqtt(service_location=self,
                                       kind=kind,

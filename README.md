@@ -17,6 +17,11 @@ The package name changed, but the module did not: you still `import pysmappee`. 
 
 Changelog
 ---------
+0.3.1
+* `Smappee.close()` and `SmappeeServiceLocation.close()` close all MQTT connections, so an instance can be
+  dropped without leaving connections and threads behind
+* `SmappeeMqtt.stop()` and `SmappeeLocalMqtt.stop()` also disconnect, and no longer fail when never started
+
 0.3.0 (first pysmappee-ng release)
 * Cloud requests and token refreshes time out after 30 seconds (configurable with `SmappeeApi(timeout=...)`),
   so a request that never gets an answer no longer blocks forever

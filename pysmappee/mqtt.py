@@ -267,8 +267,10 @@ class SmappeeMqtt(threading.Thread):
         self._client.loop_start()
 
     def stop(self):
+        """Stop renewing tracking and close the MQTT connection."""
         self._stop_event.set()
         if self._client is not None:
+            self._client.disconnect()
             self._client.loop_stop()
 
 
@@ -465,4 +467,7 @@ class SmappeeLocalMqtt(threading.Thread):
         self._client.loop_start()
 
     def stop(self):
-        self._client.loop_stop()
+        """Close the MQTT connection."""
+        if self._client is not None:
+            self._client.disconnect()
+            self._client.loop_stop()

@@ -51,6 +51,15 @@ class Smappee:
     def service_locations(self):
         return self._service_locations
 
+    def close(self):
+        """Close all MQTT connections, so this instance can be dropped."""
+        for sl in self.service_locations.values():
+            sl.close()
+        # A Smappee Genius in local mode uses its local MQTT connection as api.
+        stop = getattr(self.smappee_api, 'stop', None)
+        if callable(stop):
+            stop()
+
     def update_trends_and_appliance_states(self):
         for _, sl in self.service_locations.items():
             sl.update_trends_and_appliance_states()
