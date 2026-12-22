@@ -67,9 +67,11 @@ class SmappeeMqtt(threading.Thread):
         The cloud only sends realtime values while tracking is renewed. Renewing
         only on incoming messages stops for good once the stream stops.
         """
+        # stop() can be called while _on_connect is still running.
+        if self._stop_event.is_set():
+            return
         if self._renew_thread is not None and self._renew_thread.is_alive():
             return
-        self._stop_event.clear()
         self._renew_thread = threading.Thread(
             target=self._renew_loop,
             name=f'SmappeeMqttRenew_{self._service_location.service_location_uuid}',
@@ -241,6 +243,7 @@ class SmappeeMqtt(threading.Thread):
             traceback.print_exc()
 
     def start(self):
+        self._stop_event.clear()
         self._client = mqtt.Client(client_id=self._client_id)
         if self._kind == 'central':
             self._client.username_pw_set(username=self._service_location.service_location_uuid,

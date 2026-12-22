@@ -17,6 +17,10 @@ The package name changed, but the module did not: you still `import pysmappee`. 
 
 Changelog
 ---------
+0.3.2
+* A service location that fails to load closes the MQTT connections it already started
+* Stopping a connection that is still connecting no longer leaves its renew thread running
+
 0.3.1
 * `Smappee.close()` and `SmappeeServiceLocation.close()` close all MQTT connections, so an instance can be
   dropped without leaving connections and threads behind

@@ -71,9 +71,15 @@ class SmappeeServiceLocation(object):
 
         self._cache = TTLCache(maxsize=100, ttl=300)
 
-        self.load_configuration()
+        try:
+            self.load_configuration()
 
-        self.update_trends_and_appliance_states()
+            self.update_trends_and_appliance_states()
+        except BaseException:
+            # The caller never gets this instance, so nobody else can close the
+            # MQTT connections that were already started.
+            self.close()
+            raise
 
     def load_configuration(self, refresh=False):
         # Set solar production on 11-series (no measurements config available on non 50-series)
